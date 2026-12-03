@@ -10,6 +10,7 @@
 | **Website 1** | https://web1.xuanhieu.id.vn |
 | **Website 2 (API)** | https://web2.xuanhieu.id.vn |
 | **API** | https://web2.xuanhieu.id.vn/api/sinhvien |
+| **Báo cáo Word** | [K235480106027_NguyenXuanHieu_BaoCao_BTL_LapTrinhWeb.docx](K235480106027_NguyenXuanHieu_BaoCao_BTL_LapTrinhWeb.docx) |
 
 ---
 
