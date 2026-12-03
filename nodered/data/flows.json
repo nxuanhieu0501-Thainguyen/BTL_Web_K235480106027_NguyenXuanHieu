@@ -1,0 +1,57 @@
+[
+    {
+        "id": "tab_btl",
+        "type": "tab",
+        "label": "BTL API",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "in_sv",
+        "type": "http in",
+        "z": "tab_btl",
+        "name": "GET /api/sinhvien",
+        "url": "/api/sinhvien",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 170,
+        "y": 100,
+        "wires": [
+            [
+                "fn_sv"
+            ]
+        ]
+    },
+    {
+        "id": "fn_sv",
+        "type": "function",
+        "z": "tab_btl",
+        "name": "Xu ly du lieu",
+        "func": "// Node function \"Xu ly du lieu\" - BTL Lập trình Web - Nguyễn Xuân Hiếu (K235480106027)\n// Endpoint: GET /api/sinhvien?by=money|name&sort=asc|desc&min=0&loai=A|B|C&top=N&q=\n// Thuật toán tự thiết kế - \"xếp loại tương đối theo nhóm\":\n//   1. Kiểm tra đầu vào (by, sort, min, top, loai); sai -> ok = 0, HTTP 400\n//   2. Tính trung bình money của CẢ NHÓM; xếp loại tương đối:\n//        A nếu money >= 1.5 x trung bình, B nếu money >= trung bình, còn lại C\n//   3. Lọc theo min, theo tên (không phân biệt hoa thường/dấu) và theo loại\n//   4. Sắp xếp theo money hoặc theo tên (so sánh tiếng Việt), tăng/giảm; gán hạng\n//   5. percent = money so với người cao nhất của danh sách sau lọc (%)\n//   6. Cắt top N; thống kê: số lượng, tổng, trung bình, trung vị, độ lệch chuẩn, max, min\n\nconst data = [\n    { name: 'Hiếu',  money: 650 },\n    { name: 'Minh',  money: 420 },\n    { name: 'Trang', money: 880 },\n    { name: 'Đức',   money: 150 },\n    { name: 'Ngọc',  money: 530 },\n    { name: 'Phong', money: 275 },\n    { name: 'Linh',  money: 990 },\n    { name: 'Quân',  money: 360 }\n];\n\nconst q = msg.req.query || {};\nconst by = (q.by || 'money').toLowerCase();\nconst sort = (q.sort || 'desc').toLowerCase();\nconst min = q.min === undefined || q.min === '' ? 0 : Number(q.min);\nconst top = q.top === undefined || q.top === '' ? 0 : Number(q.top);\nconst loai = (q.loai || '').toUpperCase();\nconst boDau = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '')\n    .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();\nconst tuKhoa = boDau(q.q || '');\n\nmsg.headers = { 'Content-Type': 'application/json; charset=utf-8' };\nconst loi = m => { msg.statusCode = 400; msg.payload = { ok: 0, msg: m, dssv: [] }; return msg; };\n\nif (!['money', 'name'].includes(by)) return loi('Tham số by chỉ nhận money hoặc name');\nif (!['asc', 'desc'].includes(sort)) return loi('Tham số sort chỉ nhận asc hoặc desc');\nif (Number.isNaN(min) || min < 0) return loi('Tham số min không hợp lệ');\nif (!Number.isInteger(top) || top < 0) return loi('Tham số top phải là số nguyên không âm');\nif (loai && !['A', 'B', 'C'].includes(loai)) return loi('Tham số loai chỉ nhận A, B hoặc C');\n\nconst tbNhom = data.reduce((s, sv) => s + sv.money, 0) / data.length;\nconst xepLoai = m => m >= 1.5 * tbNhom ? 'A' : (m >= tbNhom ? 'B' : 'C');\n\nlet ds = data.map(sv => ({ ...sv, xeploai: xepLoai(sv.money) }))\n    .filter(sv => sv.money >= min && boDau(sv.name).includes(tuKhoa) && (!loai || sv.xeploai === loai));\n\nconst huong = sort === 'asc' ? 1 : -1;\nds.sort((a, b) => huong * (by === 'name' ? a.name.localeCompare(b.name, 'vi') : a.money - b.money));\nif (top > 0) ds = ds.slice(0, top);\n\nconst cao = ds.length ? Math.max(...ds.map(s => s.money)) : 0;\nconst dssv = ds.map((sv, i) => ({\n    rank: i + 1,\n    name: sv.name,\n    money: sv.money,\n    percent: cao ? Math.round(sv.money * 1000 / cao) / 10 : 0,\n    xeploai: sv.xeploai\n}));\n\nconst ms = dssv.map(s => s.money).sort((a, b) => a - b);\nconst n = ms.length;\nconst tong = ms.reduce((s, m) => s + m, 0);\nconst tb = n ? tong / n : 0;\nconst trungvi = n ? (n % 2 ? ms[(n - 1) / 2] : (ms[n / 2 - 1] + ms[n / 2]) / 2) : 0;\nconst dolech = n ? Math.sqrt(ms.reduce((s, m) => s + (m - tb) ** 2, 0) / n) : 0;\n\nmsg.statusCode = 200;\nmsg.payload = {\n    ok: 1,\n    msg: 'thành công',\n    dssv: dssv,\n    thongke: {\n        soluong: n,\n        tong: tong,\n        trungbinh: Math.round(tb),\n        trungvi: trungvi,\n        dolechchuan: Math.round(dolech * 10) / 10,\n        max: n ? ms[n - 1] : 0,\n        min: n ? ms[0] : 0,\n        trungbinhnhom: Math.round(tbNhom)\n    },\n    thoigian: new Date().toISOString()\n};\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 100,
+        "wires": [
+            [
+                "out_sv"
+            ]
+        ]
+    },
+    {
+        "id": "out_sv",
+        "type": "http response",
+        "z": "tab_btl",
+        "name": "Tra JSON",
+        "statusCode": "",
+        "headers": {},
+        "x": 620,
+        "y": 100,
+        "wires": []
+    }
+]
